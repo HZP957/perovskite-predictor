@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>卤素钙钛矿吸波性能预测系统</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764baa 100%);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+        .status-badge {
+            display: inline-block;
+            background: rgba(255,255,255,0.2);
+            padding: 6px 16px;
+            border-radius: 30px;
+            font-size: 13px;
+        }
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 24px;
+        }
+        .card {
+            background: white;
+            border-radius: 28px;
+            padding: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.12);
+        }
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            border-left: 4px solid #667eea;
+            padding-left: 14px;
+        }
+        .input-group {
+            margin-bottom: 18px;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 13px;
+            margin-bottom: 6px;
+            color: #334155;
+        }
+        select, input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid #e2e8f0;
+            border-radius: 18px;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+        }
+        select:focus, input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .predict-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764baa 100%);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 40px;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+        .predict-btn:hover {
+            transform: scale(0.98);
+            opacity: 0.95;
+        }
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+        .metric-card {
+            background: #f8fafc;
+            border-radius: 20px;
+            padding: 16px;
+            text-align: center;
+        }
+        .metric-value {
+            font-size: 28px;
+            font-weight: 800;
+            color: #1e293b;
+        }
+        .metric-label {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 6px;
+        }
+        .unit {
+            font-size: 12px;
+            font-weight: 400;
+        }
+        .radar-container {
+            margin: 16px 0;
+            height: 210px;
+        }
+        .table-wrapper {
+            max-height: 280px;
+            overflow-y: auto;
+            border-radius: 16px;
+            margin-top: 16px;
+            border: 1px solid #eef2ff;
+        }
+        table {
+            width: 100%;
+            font-size: 12px;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 10px 8px;
+            text-align: center;
+            border-bottom: 1px solid #eef2ff;
+        }
+        th {
+            background: #f8fafc;
+            position: sticky;
+            top: 0;
+        }
+        .status-msg {
+            margin-top: 14px;
+            padding: 10px;
+            border-radius: 14px;
+            text-align: center;
+            font-size: 12px;
+            display: none;
+        }
+        .status-msg.success {
+            background: #dcfce7;
+            color: #166534;
+            display: block;
+        }
+        .status-msg.error {
+            background: #fee2e2;
+            color: #991b1b;
+            display: block;
+        }
+        .status-msg.loading {
+            background: #fef3c7;
+            color: #92400e;
+            display: block;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            color: rgba(255,255,255,0.75);
+            font-size: 12px;
+        }
+        @media (max-width: 900px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>卤素钙钛矿吸波性能预测</h1>
+        <p>基于随机森林机器学习模型 | 输入掺杂参数 输出 R / P / B / T</p>
+        <div class="status-badge" id="apiStatus">检查模型连接中...</div>
+    </div>
+
+    <div class="dashboard">
+        <div class="card">
+            <div class="card-title">掺杂参数输入</div>
+            <div class="input-group">
+                <label>掺杂位点</label>
+                <select id="siteSelect">
+                    <option value="A位">A位</option>
+                    <option value="B位">B位</option>
+                    <option value="X位">X位</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>掺杂原子</label>
+                <select id="atomSelect">
+                    <option value="Ba">Ba</option>
+                    <option value="Gd">Gd</option>
+                    <option value="Ca">Ca</option>
+                    <option value="Sm">Sm</option>
+                    <option value="Sr">Sr</option>
+                    <option value="Er">Er</option>
+                    <option value="Fe">Fe</option>
+                    <option value="Ni">Ni</option>
+                    <option value="Pr">Pr</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>掺杂比例 (0~1)</label>
+                <input type="number" id="dopingRatio" step="0.01" value="0.15" min="0" max="1">
+            </div>
+            <div class="input-group">
+                <label>匹配厚度 (mm)</label>
+                <input type="number" id="thicknessInput" step="0.1" value="2.0" min="0.5">
+            </div>
+            <button class="predict-btn" id="predictBtn">开始预测</button>
+            <div id="statusMsg" class="status-msg"></div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">预测结果</div>
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-value" id="Rval">--</div>
+                    <div class="metric-label">R (dB) 最大吸收强度</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="Pval">--</div>
+                    <div class="metric-label">P (GHz) 最强吸收峰位</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="Bval">--</div>
+                    <div class="metric-label">B (GHz) 有效吸收频宽</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="Tval">--</div>
+                    <div class="metric-label">T (mm) 匹配厚度</div>
+                </div>
+            </div>
+
+            <div class="radar-container">
+                <canvas id="radarChart"></canvas>
+            </div>
+
+            <div class="table-wrapper">
+                <table id="resultTable">
+                    <thead>
+                        <tr><th>频率 (GHz)</th><th>预测 RL (dB)</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="2" style="text-align:center">等待预测...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="footer">
+        后端: Flask + RandomForest | 支持原子: Ba, Gd, Ca, Sm, Sr, Er, Fe, Ni, Pr
+    </div>
+</div>
+
+<script>
+    const API_URL = 'http://127.0.0.1:5000/predict';
+    const ATOMS_URL = 'http://127.0.0.1:5000/atoms';
+    let radarChart = null;
+
+    function formatNumber(value, decimals = 2) {
+        return parseFloat(value).toFixed(decimals);
+    }
+
+    function generateFreqArray() {
+        let freqs = [];
+        for (let f = 0.5; f <= 18.01; f += 0.5) {
+            freqs.push(parseFloat(f.toFixed(1)));
+        }
+        return freqs;
+    }
+
+    function generateRLCurve(freqs, R, P, B) {
+        let curve = [];
+        for (let f of freqs) {
+            let sigma = Math.max(0.5, B / 2.2);
+            let gaussian = Math.exp(-Math.pow((f - P) / sigma, 2));
+            let rl = R * gaussian;
+            rl = Math.max(-55, Math.min(-1, rl));
+            curve.push(rl.toFixed(2));
+        }
+        return curve;
+    }
+
+    function updateTable(freqs, rlCurve) {
+        let tbody = document.querySelector("#resultTable tbody");
+        tbody.innerHTML = "";
+        for (let i = 0; i < freqs.length; i++) {
+            let row = tbody.insertRow();
+            row.insertCell(0).innerText = freqs[i].toFixed(1);
+            row.insertCell(1).innerText = rlCurve[i];
+        }
+    }
+
+    function updateRadarChart(R, P, B, T) {
+        const ctx = document.getElementById('radarChart').getContext('2d');
+        if (radarChart) radarChart.destroy();
+        let scoreR = Math.min(80, Math.max(20, -R));
+        let scoreP = Math.min(100, Math.max(30, (P / 15) * 100));
+        let scoreB = Math.min(100, (B / 7) * 100);
+        let scoreT = Math.min(100, (2.5 / T) * 80);
+        radarChart = new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['吸收强度', '吸收峰位', '有效带宽', '匹配厚度'],
+                datasets: [{
+                    label: '性能评分',
+                    data: [scoreR, scoreP, scoreB, scoreT],
+                    backgroundColor: 'rgba(102,126,234,0.2)',
+                    borderColor: '#667eea',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#667eea',
+                    pointRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: { r: { beginAtZero: true, max: 100, ticks: { stepSize: 20 } } }
+            }
+        });
+    }
+
+    function showStatus(msg, type) {
+        const div = document.getElementById('statusMsg');
+        div.className = `status-msg ${type}`;
+        div.innerHTML = msg;
+        setTimeout(() => { div.className = 'status-msg'; }, 4000);
+    }
+
+    async function checkAPI() {
+        try {
+            const response = await fetch(ATOMS_URL);
+            if (response.ok) {
+                document.getElementById('apiStatus').innerHTML = '模型已连接';
+                return true;
+            }
+            throw new Error('API错误');
+        } catch(e) {
+            document.getElementById('apiStatus').innerHTML = '模型未连接 请启动后端: python app_api_clean.py';
+            return false;
+        }
+    }
+
+    async function predict() {
+        const site = document.getElementById('siteSelect').value;
+        const atom = document.getElementById('atomSelect').value;
+        const ratio = parseFloat(document.getElementById('dopingRatio').value);
+        const thickness = parseFloat(document.getElementById('thicknessInput').value);
+        if (isNaN(ratio) || ratio < 0 || ratio > 1) {
+            showStatus('掺杂比例必须是0~1', 'error');
+            return;
+        }
+        showStatus('正在预测...', 'loading');
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ site, atom, ratio })
+            });
+            const data = await response.json();
+            if (data.success) {
+                document.getElementById('Rval').innerHTML = formatNumber(data.R) + ' <span class="unit">dB</span>';
+                document.getElementById('Pval').innerHTML = formatNumber(data.P) + ' <span class="unit">GHz</span>';
+                document.getElementById('Bval').innerHTML = formatNumber(data.B) + ' <span class="unit">GHz</span>';
+                document.getElementById('Tval').innerHTML = formatNumber(thickness) + ' <span class="unit">mm</span>';
+                const freqs = generateFreqArray();
+                const rlCurve = generateRLCurve(freqs, data.R, data.P, data.B);
+                updateTable(freqs, rlCurve);
+                updateRadarChart(data.R, data.P, data.B, thickness);
+                showStatus('预测成功', 'success');
+            } else {
+                showStatus('预测失败: ' + data.error, 'error');
+            }
+        } catch(e) {
+            showStatus('无法连接后端，请启动 python app_api_clean.py', 'error');
+        }
+    }
+
+    document.getElementById('predictBtn').addEventListener('click', predict);
+    window.addEventListener('load', async () => {
+        if (await checkAPI()) predict();
+    });
+</script>
+</body>
+</html>
